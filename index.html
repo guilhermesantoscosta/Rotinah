@@ -215,4 +215,128 @@ function line(v,lab,W,H,col,grid){var n=v.length,pl=grid?26:6,pr=8,pt=8,pb=grid?
  var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Gráfico de evolução">';
  if(grid){[0,50,100].forEach(function(g){s+='<line x1="'+pl+'" x2="'+(W-pr)+'" y1="'+Y(g)+'" y2="'+Y(g)+'" stroke="var(--ln)"/><text x="'+(pl-4)+'" y="'+(Y(g)+3)+'" text-anchor="end" font-size="9" fill="var(--mu)">'+g+'</text>'});
   v.forEach(function(_,i){if(n<=6||i%2===(n-1)%2)s+='<text x="'+X(i)+'" y="'+(H-5)+'" text-anchor="middle" font-size="9" fill="var(--mu)">'+lab[i]+'</text>'})}
- var d="",pen=false;v
+ var d="",pen=false;v.forEach(function(x,i){if(x===null){pen=false;return}d+=(pen?"L":"M")+X(i)+" "+Y(x)+" ";pen=true});
+ s+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round"/>';
+ v.forEach(function(x,i){if(x!==null)s+='<circle cx="'+X(i)+'" cy="'+Y(x)+'" r="3" fill="'+col+'"/>'});
+ return s+'</svg>'}
+function rEvol(){
+ var ws=[],i;for(i=rg-1;i>=0;i--)ws.push(wstat(-i));
+ var lab=ws.map(function(w){return w.l.getDate()+"/"+(w.l.getMonth()+1)});
+ $("#rg").innerHTML=[4,8,12].map(function(n){return'<button class="chip'+(rg===n?" on":"")+'" data-a="rg" data-v="'+n+'">'+n+' semanas</button>'}).join("");
+ var ov=ws.map(pc),tp=0,td=0;ws.forEach(function(w){tp+=w.p;td+=w.d});
+ if(!tp){$("#eo").textContent="";$("#eg").innerHTML='<div class="empty">Os gráficos aparecem conforme você conclui tarefas.</div>';$("#ea").innerHTML="";$("#ec").innerHTML="";return}
+ $("#eo").textContent="média "+Math.round(td/tp*100)+"%";
+ $("#eg").innerHTML=evBars(ws,lab);
+ var rows=CATS.map(function(c,ci){var p=0,d=0;ws.forEach(function(w){p+=w.c[ci].p;d+=w.c[ci].d});return{ci:ci,p:p,d:d,v:ws.map(function(w){return pc(w.c[ci])})}}).filter(function(r){return r.p});
+ $("#ea").innerHTML=rows.slice().sort(function(a,b){return b.d/b.p-a.d/a.p}).map(function(r){return'<div class="card"><div class="top"><span>'+dot(r.ci)+CATS[r.ci][0]+'</span><span class="mt">'+Math.round(r.d/r.p*100)+'%</span></div>'+bar(r.d,r.p)+'</div>'}).join("");
+ $("#ec").innerHTML=rows.map(function(r){var k=r.v.filter(function(x){return x!==null}),cur=k[k.length-1],pre=k[k.length-2],dl=pre===undefined?"":(cur>pre?"▲ ":cur<pre?"▼ ":"= ")+Math.abs(cur-pre)+" pts";
+  return'<div class="card"><div class="top"><span>'+dot(r.ci)+CATS[r.ci][0]+'</span><span class="mt">'+cur+'%'+(dl?" · "+dl:"")+'</span></div>'+mb(r.v,CATS[r.ci][1])+'</div>'}).join("");
+}
+function hm(x){var h=Math.floor(x/60),r=x%60;return h?h+'h'+(r?p2(r):''):r+'min'}
+function mins(){var m=CATS.map(function(){return 0});S.tasks.forEach(function(t){m[t.c]+=t.d*t.days.length});return m}
+function suggest(){var m=mins(),o=CATS.map(function(_,i){return i}).sort(function(a,b){return m[a]-m[b]}),f={};for(var i=0;i<7;i++)f[i]=[o[i],o[(i+3)%7]];return f}
+function pill(t){var p=t.pr||2;return p===1?'<span class="pill">Alta</span>':p===3?'<span class="pill lo">Baixa</span>':''}
+function rFoco(){
+ var td=wd(new Date()),h='<span></span>'+CATS.map(function(c){return'<span class="h" style="color:'+c[1]+'">'+c[0].slice(0,3)+'</span>'}).join('');
+ DN.forEach(function(d,i){h+='<span class="dn'+(i===td?' td':'')+'">'+d+'</span>'+CATS.map(function(c,ci){var on=(S.focus[i]||[]).indexOf(ci)>-1;return'<button class="fc" data-a="ft" data-d="'+i+'" data-c="'+ci+'" aria-label="'+d+' · '+c[0]+'" style="border-color:'+(on?c[1]:'var(--ln)')+';background:'+(on?c[1]:'none')+'"></button>'}).join('')});
+ $('#fm').innerHTML=h;
+ var m=mins(),tot=m.reduce(function(a,b){return a+b},0),nt=[];
+ if(!tot){$('#fb').innerHTML='<div class="empty">Adicione tarefas para ver o equilíbrio.</div>'}else{
+  $('#fb').innerHTML='<div class="stk">'+CATS.map(function(c,i){return'<i style="width:'+m[i]/tot*100+'%;background:'+c[1]+'"></i>'}).join('')+'</div>'+CATS.map(function(c,i){return'<div class="top" style="margin-bottom:6px"><span>'+dot(i)+c[0]+'</span><span class="mt">'+hm(m[i])+' · '+Math.round(m[i]/tot*100)+'%</span></div>'}).join('');
+  var z=[],big=[];CATS.forEach(function(c,i){if(!m[i])z.push(c[0]);else if(m[i]/tot>0.4)big.push(c[0]+' concentra '+Math.round(m[i]/tot*100)+'% do tempo planejado.')});
+  if(z.length)nt.push('Sem tempo planejado: '+z.join(', ')+'.');
+  nt=nt.concat(big);
+  var fs=[];DN.forEach(function(d,i){(S.focus[i]||[]).forEach(function(ci){if(!S.tasks.some(function(t){return t.c===ci&&t.days.indexOf(i)>-1}))fs.push(d+' · '+CATS[ci][0])})});
+  if(fs.length)nt.push('Foco sem tarefa planejada: '+fs.slice(0,6).join(', ')+(fs.length>6?' e mais '+(fs.length-6):'')+'.');
+  DN.forEach(function(d,i){var n=S.tasks.filter(function(t){return t.pr===1&&t.days.indexOf(i)>-1}).length;if(n>3)nt.push(d+' tem '+n+' tarefas de prioridade alta. Considere redistribuir.')});
+ }
+ if(!DN.some(function(_,i){return(S.focus[i]||[]).length}))nt.unshift('Nenhum foco definido. Marque os dias ou use o rodízio.');
+ $('#fa').innerHTML=nt.length?nt.map(function(x){return'<div class="card">'+x+'</div>'}).join(''):'<div class="empty">Tudo equilibrado por aqui.</div>';
+}
+var OBK="rotina-intro",obStep=-1,obFresh=false;
+var TUT=[["Crie suas tarefas","No Painel, toque em + Nova tarefa. Escolha o horário, a duração, a categoria, a prioridade e os dias da semana em que ela se repete."],["Pinte os blocos","Cada tarefa de hoje é um bloco com contorno na cor da categoria. Toque para pintar quando fizer. O bloco pintado aparece também na grade da semana."],["Recupere e chegue à meta","Se um bloco ficar para trás, ele aparece em Recuperar nesta semana. Pinte nos dias seguintes para ainda alcançar a meta semanal da categoria."],["Equilibre com o Foco","Na aba Foco, marque 1 ou 2 categorias para cada dia ou use Sugerir rodízio equilibrado. O app avisa quando algo está concentrado demais."],["Acompanhe a evolução","A aba Evolução compara as semanas e guarda o histórico: baixe o relatório semanal para ler depois e o backup para não perder nada. Em Metas, defina quantas tarefas de cada categoria quer cumprir por semana."]];
+function obRender(){
+ var h='';
+ if(obStep<0){
+  h='<div><h1 id="obt" style="font-size:32px">Rotina</h1><p style="font-size:16px;color:var(--mu);margin:8px 0 0">Organize seu dia e sua semana, acompanhe metas e veja se a sua rotina está equilibrada entre trabalho, casa, estudo, corpo, lazer e vida social. Simples e sem distrações.</p></div>'+
+   (obFresh?'<button class="btn" data-a="ob" data-v="go">Começar com exemplos</button><button class="btn alt" data-a="ob" data-v="clean">Começar do zero</button><button class="btn alt" data-a="ob" data-v="tut">Ver tutorial (1 minuto)</button>':'<button class="btn" data-a="ob" data-v="go">Voltar ao app</button><button class="btn alt" data-a="ob" data-v="tut">Ver tutorial</button>')+
+   '<div class="mt" style="text-align:center">Seus dados ficam salvos apenas neste aparelho.</div>';
+ }else{
+  var t=TUT[obStep],last=obStep===TUT.length-1,d=TUT.map(function(_,i){return'<i'+(i===obStep?' class="on"':'')+'></i>'}).join('');
+  h='<div class="dots">'+d+'</div><div class="num">'+(obStep+1)+'</div><h1 id="obt" style="text-align:center">'+t[0]+'</h1><p style="text-align:center;font-size:16px;color:var(--mu);margin:0">'+t[1]+'</p><div class="g2"><button class="btn alt" data-a="ob" data-v="prev">Voltar</button><button class="btn" data-a="ob" data-v="'+(last?'go':'next')+'">'+(last?'Começar':'Próximo')+'</button></div><button class="x" style="align-self:center" data-a="ob" data-v="go">Pular tutorial</button>';
+ }
+ $('#obc').innerHTML=h;
+}
+function obOpen(f){obFresh=!!f;obStep=-1;obRender();$('#ob').hidden=false;$('#ob').scrollTop=0}
+function obGo(v){
+ if(v==='tut')obStep=0;else if(v==='next')obStep++;else if(v==='prev')obStep--;
+ else{if(v==='clean'){S.tasks=[];S.goals=[];S.focus={};S.done={};save();render()}try{localStorage.setItem(OBK,'1')}catch(e){}$('#ob').hidden=true;return}
+ obRender();$('#ob').scrollTop=0}
+function obInit(){var seen=false;try{seen=!!localStorage.getItem(OBK)}catch(e){}if(!seen)obOpen(1)}
+function dlf(n,t,x){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:t}));a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+function snap(off){
+ var w=weekDays(off),k=key(w[0]),tk=key(new Date());
+ if(off<0&&S.hist[k])return;
+ var days=[],cats=CATS.map(function(){return[0,0]}),items=[],p=0;
+ w.forEach(function(d,i){var dk=key(d);if(dk>tk){days.push([0,0]);return}
+  var pl=planned(d),n=0;
+  pl.forEach(function(t){cats[t.c][1]++;if(isDone(dk,t.id)){cats[t.c][0]++;n++;items.push(DN[i]+' · '+t.n+' ('+CATS[t.c][0]+')')}});
+  days.push([n,pl.length]);p+=pl.length});
+ if(!p)return;
+ var e={days:days,cats:cats,items:items,goals:S.goals.map(function(g){return[g.c,g.n,cats[g.c][0]]})};
+ if(JSON.stringify(S.hist[k])!==JSON.stringify(e)){S.hist[k]=e;save()}}
+function rHist(){var n=Object.keys(S.hist).length;$('#hi').textContent=n?n+(n>1?' semanas salvas':' semana salva')+' no histórico deste aparelho. O relatório abre em qualquer navegador e pode ser impresso ou salvo em PDF.':'O histórico começa a ser salvo assim que houver tarefas planejadas na semana.'}
+function reportHTML(){
+ var ks=Object.keys(S.hist).sort().reverse();
+ var fm=function(k){var d=new Date(k+'T00:00:00'),e=new Date(d);e.setDate(d.getDate()+6);return d.toLocaleDateString('pt-BR',{day:'numeric',month:'short'})+' a '+e.toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'})};
+ var br=function(a,b){return'<span class="b"><i style="width:'+(b?Math.round(a/b*100):0)+'%"></i></span>'};
+ var out=ks.map(function(k){var H=S.hist[k],d=0,p=0,ad=0,ap=0;
+  H.days.forEach(function(x){d+=x[0];p+=x[1];if(x[1]){ap++;if(x[0])ad++}});
+  var s='<section><h2>'+fm(k)+'</h2><p class="big">'+d+' de '+p+' tarefas concluídas ('+(p?Math.round(d/p*100):0)+'%) · '+ad+' de '+ap+' dias ativos</p>';
+  s+='<h3>Por dia</h3><table>'+H.days.map(function(x,i){return'<tr><td>'+DN[i]+'</td><td>'+x[0]+'/'+x[1]+'</td><td>'+br(x[0],x[1])+'</td></tr>'}).join('')+'</table>';
+  s+='<h3>Por categoria</h3><table>'+H.cats.map(function(x,i){return x[1]?'<tr><td>'+CATS[i][0]+'</td><td>'+x[0]+'/'+x[1]+'</td><td>'+br(x[0],x[1])+'</td></tr>':''}).join('')+'</table>';
+  if(H.goals&&H.goals.length)s+='<h3>Metas</h3><ul>'+H.goals.map(function(g){return'<li>'+CATS[g[0]][0]+': '+g[2]+' de '+g[1]+(g[2]>=g[1]?' (meta atingida)':'')+'</li>'}).join('')+'</ul>';
+  if(H.items.length)s+='<details><summary>Tarefas concluídas ('+H.items.length+')</summary><ul>'+H.items.map(function(t){return'<li>'+esc(t)+'</li>'}).join('')+'</ul></details>';
+  return s+'</section>'}).join('')||'<p>Ainda não há semanas salvas.</p>';
+ var css='*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font:16px/1.5 system-ui,sans-serif;max-width:680px;margin:24px auto;padding:0 16px;color:#222}h1{font-size:24px;margin:0}h2{font-size:18px;margin:28px 0 4px;border-top:1px solid #ddd;padding-top:16px}h3{font-size:12px;text-transform:uppercase;color:#777;margin:14px 0 4px}table{width:100%;border-collapse:collapse}td{padding:3px 8px 3px 0;font-size:14px}td:nth-child(2){width:56px;text-align:right}.b{display:block;height:8px;background:#e5e5e1;border-radius:4px}.b i{display:block;height:100%;background:#3f6f6a;border-radius:4px}.m,.big{color:#555;margin:4px 0}section{break-inside:avoid}';
+ return'<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rotina · relatório semanal</title><style>'+css+'</style></head><body><h1>Relatório semanal</h1><p class="m">Gerado em '+new Date().toLocaleDateString('pt-BR')+'</p>'+out+'</body></html>'}
+function render(){rHoje();rEvol();rFoco();rMetas();snap(0);snap(-1);rHist()}
+
+document.addEventListener("click",function(e){
+ var b=e.target.closest("[data-a],[data-tab],.chip");if(!b)return;
+ if(b.dataset.tab){["hoje","evol","foco","metas"].forEach(function(t){$("#v-"+t).hidden=t!==b.dataset.tab});
+  document.querySelectorAll("nav button").forEach(function(n){n.classList.toggle("on",n===b)});return}
+ if(b.classList.contains("chip")&&b.dataset.i!==undefined){var i=+b.dataset.i,j=fd.indexOf(i);j>-1?fd.splice(j,1):fd.push(i);b.classList.toggle("on");return}
+ var a=b.dataset.a,id=+b.dataset.id;
+ if(a==="help"){obOpen(0);return}
+ if(a==="rep"){dlf("rotina-relatorio-"+key(new Date())+".html","text/html",reportHTML());return}
+ if(a==="bk"){dlf("rotina-backup-"+key(new Date())+".json","application/json",JSON.stringify(S));return}
+ if(a==="rst"){$("#rs").click();return}
+ if(a==="ob"){obGo(b.dataset.v);return}
+ if(a==="tg"){var k=key(new Date()),l=S.done[k]=S.done[k]||[],j=l.indexOf(id);j>-1?l.splice(j,1):l.push(id)}
+ if(a==="edt")edt=!edt;
+ if(a==="tgd"){var k2=b.dataset.d,l2=S.done[k2]=S.done[k2]||[],j3=l2.indexOf(id),rk=k2+":"+id;S.rec=S.rec||{};if(j3>-1){l2.splice(j3,1);delete S.rec[rk]}else{l2.push(id);S.rec[rk]=1}}
+ if(a==="dt"&&confirm("Excluir esta tarefa?"))S.tasks=S.tasks.filter(function(t){return t.id!==id});
+ if(a==="dg")S.goals=S.goals.filter(function(g){return g.id!==id});
+ if(a==="wk")wOff+=+b.dataset.v;
+ if(a==="rg")rg=+b.dataset.v;
+ if(a==="sug")S.focus=suggest();
+ if(a==="ft"){var f=S.focus[b.dataset.d]=S.focus[b.dataset.d]||[],ci=+b.dataset.c,j2=f.indexOf(ci);j2>-1?f.splice(j2,1):f.push(ci)}
+ if(a==="addT"){var n=$("#tn").value.trim();if(!n||!fd.length){$("#tn").focus();return}
+  S.tasks.push({id:S.nid++,n:n,t:$("#tt").value||"09:00",d:+$("#td").value||15,c:+$("#tc").value,days:fd.slice(),cr:key(new Date()),pr:+$("#tp").value});$("#tn").value=""}
+ if(a==="addG"){S.goals.push({id:S.nid++,c:+$("#gc").value,n:Math.max(1,+$("#gn").value||1)})}
+ save();render();
+});
+$("#tc").innerHTML=opts();$("#gc").innerHTML=opts();
+fd=[wd(new Date())];
+$("#chips").innerHTML=DN.map(function(d,i){return'<button type="button" class="chip'+(fd.indexOf(i)>-1?" on":"")+'" data-i="'+i+'">'+d+"</button>"}).join("");
+$("#rs").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();
+ r.onload=function(){try{var o=JSON.parse(r.result);if(!o||!Array.isArray(o.tasks))throw 0;
+  if(confirm("Substituir os dados atuais pelo backup?")){S=o;S.focus=S.focus||{};S.hist=S.hist||{};S.rec=S.rec||{};S.done=S.done||{};S.goals=S.goals||[];S.nid=S.nid||100;save();render()}}
+  catch(x){alert("Arquivo de backup inválido.")}};
+ r.readAsText(f);e.target.value=""});
+render();
+obInit();
+</script>
+</body>
+</html>
