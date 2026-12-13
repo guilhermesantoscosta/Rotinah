@@ -155,7 +155,7 @@ body{font-family:var(--font);background-image:var(--bgi);background-repeat:no-re
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sig{display:block;width:100%;height:auto;overflow:visible}
 .sig .w{fill:none;stroke:var(--at);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1 2;stroke-dashoffset:1.02;animation:wr var(--sd,4s) cubic-bezier(.45,.05,.35,1) .3s forwards}
-.sig .dt{fill:none;stroke:var(--at);stroke-width:6;stroke-linecap:round;opacity:0;animation:dt .35s ease calc(var(--sd,4s) + .3s) forwards}
+.sig .dt{fill:none;stroke:var(--at);stroke-width:6;stroke-linecap:round;opacity:0;animation:dt .01s linear calc(var(--sd,4s) + .85s) forwards}
 @keyframes wr{from{stroke-dashoffset:1.02}to{stroke-dashoffset:0}}
 @keyframes dt{to{opacity:1}}
 .sigh{margin:0 0 4px;width:min(300px,80%);line-height:0}
@@ -473,17 +473,18 @@ function rWG(){
  $("#wg").innerHTML=rows?g:'<div class="empty" style="grid-column:1/-1">∅</div>'
 }
 var SIGP="M20 84C22 60 26 36 32 16C62 8 88 24 76 42C70 52 50 54 34 50C52 54 64 72 82 82C90 86 96 72 104 62C108 54 114 50 120 50C112 50 106 57 106 66C106 76 112 82 120 82C128 82 134 76 134 66C134 56 128 50 120 50C136 50 152 54 166 52C170 38 164 22 154 18C150 40 150 62 156 76C160 86 170 86 176 76C180 66 184 58 186 52C186 62 184 72 188 80C192 86 198 76 206 52C205 62 205 72 206 82C206 70 206 62 210 56C220 44 236 50 236 66C236 74 238 82 244 82C250 82 262 62 272 50C264 50 259 58 259 66C259 76 264 82 272 82C280 82 285 76 285 66C285 60 285 54 285 50C285 62 286 72 288 82C294 86 302 60 306 44C308 32 310 20 316 14C322 10 326 16 320 30C316 44 314 64 316 82C316 70 316 62 322 56C332 44 348 50 348 66C348 76 350 84 358 80C364 78 368 70 372 64";
-function sigSvg(sd,still){sd=sd||4;return'<svg class="sig'+(still?' still':'')+'" viewBox="-4 2 398 96" role="img" aria-label="Rotinah"><path class="w" pathLength="1" d="'+SIGP+'"/><path class="dt" d="M186 38h.01"/>'+(still?'':'<circle r="4" opacity="0" style="fill:var(--at)"><set attributeName="opacity" to="1" begin=".3s"/><animateMotion dur="'+sd+'s" begin=".3s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".45 .05 .35 1" path="'+SIGP+'"/><animate attributeName="opacity" to="0" begin="'+(sd+.3)+'s" dur=".4s" fill="freeze"/></circle>')+'</svg>'}
-function brand(s){var e=$("#brand");if(e)e.innerHTML=sigSvg(4,s)}
+function sigSvg(sd,still,dr){sd=sd||4;dr=dr||3;var T=sd+.6,kt=(sd/T).toFixed(4),sp=SIGP+" C372 -34 236 -42 186 38";
+ return'<svg class="sig'+(still?' still':'')+'" viewBox="-4 2 398 96" role="img" aria-label="Rotinah"><path class="w" pathLength="1" d="'+SIGP+'"/><path class="dt" d="M186 38h.01"/>'+(still?'':'<circle r="4" opacity="0" style="fill:var(--at)"><set attributeName="opacity" to="1" begin=".3s"/><animateMotion dur="'+T+'s" begin=".3s" fill="freeze" calcMode="spline" keyPoints="0;.8251;1" keyTimes="0;'+kt+';1" keySplines=".45 .05 .35 1;.3 0 .2 1" path="'+sp+'"/><animate attributeName="r" dur="'+T+'s" begin=".3s" fill="freeze" values="4;4;'+dr+'" keyTimes="0;'+kt+';1"/><set attributeName="opacity" to="0" begin="'+(T+.3)+'s"/></circle>')+'</svg>'}
+function brand(s){var e=$("#brand");if(e)e.innerHTML=sigSvg(4,s,5.5)}
 function splash(){
  var s=$("#sp");if(!s)return;
  var seen=false;try{seen=!!localStorage.getItem(OBK)}catch(e){}
  var rm=window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches,sd=seen?2.2:4,done=false;
  if(seen)s.classList.add("fast");
- $("#spm").innerHTML=ICON[theme];$("#spi").innerHTML=sigSvg(sd);
+ $("#spm").innerHTML=ICON[theme];$("#spi").innerHTML=sigSvg(sd,0,3.5);
  var out=function(){if(done)return;done=true;s.classList.add("out");setTimeout(function(){s.hidden=true},550)};
  s.addEventListener("click",out);s.addEventListener("keydown",out);
- setTimeout(out,rm?1200:(.3+sd+.35+(seen?.5:.9))*1000)}
+ setTimeout(out,rm?1200:(.3+sd+.6+(seen?.5:.9))*1000)}
 function render(){rHoje();rSemana();rWG();rEvol();rFoco();rMetas();snap(0);snap(-1);rHist();applyMotif();rThm()}
 
 document.addEventListener("click",function(e){
